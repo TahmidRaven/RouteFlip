@@ -1,0 +1,43 @@
+# Private runtime / installation state (including nested copies).
+settings.json
+installation.json
+installation-state.json
+installation_state.json
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+
+# Python caches and environments.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.venv/
+venv/
+env/
+
+# Build outputs and local diagnostics.
+build/
+dist/
+*.egg-info/
+*.log
+*.log.*
+logs/
+tmp/
+temp/
+screenshots/
+
+# Local editor / OS files.
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini

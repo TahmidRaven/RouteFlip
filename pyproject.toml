@@ -1,0 +1,15 @@
+[project]
+name = "routeflip"
+version = "0.1.0"
+description = "Windows desktop control for selective OpenCode/OpenAI HTTPS VPN bypass"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+classifiers = [
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+]
+
+[project.urls]
+Repository = "https://github.com/TahmidRaven/RouteFlip"
