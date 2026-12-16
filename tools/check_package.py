@@ -25,7 +25,7 @@ def main():
     version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
     entries = json.loads(run(["node", "-e", "console.log(JSON.stringify(require('@electron/asar').listPackage(process.argv[1])))",
                               str(PACKAGE / "resources" / "app.asar")], dict(os.environ)))
-    ui_files = {"/package.json", "/THIRD_PARTY_NOTICES.md", "/desktop", "/assets"}
+    ui_files = {"/package.json", "/desktop", "/assets"}
     ui_files.update("/desktop/" + name for name in (
         "main.cjs", "host.cjs", "runtime.cjs", "preload.cjs", "index.html", "renderer.js", "styles.css"))
     for entry in entries:
