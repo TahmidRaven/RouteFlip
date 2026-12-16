@@ -162,8 +162,8 @@ def uninstall():
 
 
 def show_ui(demo=False):
-    import ui
-    ui.run_app(sys.modules[__name__], relay, demo=demo)
+    import routeflip
+    routeflip.launch(["--demo"] if demo else [])
 
 
 def main(argv=None):

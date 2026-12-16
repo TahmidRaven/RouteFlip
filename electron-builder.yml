@@ -1,0 +1,54 @@
+appId: com.tahmidraven.routeflip
+productName: RouteFlip
+asar: true
+directories:
+  output: dist
+  buildResources: assets
+files:
+  - package.json
+  - desktop/main.cjs
+  - desktop/host.cjs
+  - desktop/runtime.cjs
+  - desktop/preload.cjs
+  - desktop/index.html
+  - desktop/renderer.js
+  - desktop/styles.css
+  - assets/**
+  - THIRD_PARTY_NOTICES.md
+extraResources:
+  - from: build/runtime
+    to: runtime
+  - from: README.md
+    to: README.md
+  - from: docs/desktop.md
+    to: docs/desktop.md
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+  - from: assets
+    to: assets
+    filter:
+      - licenses/**
+      - SOURCES.json
+win:
+  icon: assets/app-icon.ico
+  executableName: RouteFlip
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+nsis:
+  artifactName: RouteFlip-Setup-${version}-x64.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: RouteFlip
+  runAfterFinish: false
+  deleteAppDataOnUninstall: false
+  include: tools/installer.nsh
+portable:
+  artifactName: RouteFlip-Portable-${version}-x64.${ext}
+  requestExecutionLevel: user

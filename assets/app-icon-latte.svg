@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>RouteFlip</title>
+  <!-- Tabler Icons arrows-exchange, MIT; see THIRD_PARTY_NOTICES.md. -->
+  <rect width="64" height="64" rx="16" fill="#eff1f5" />
+  <g transform="translate(8 8) scale(2)" fill="none" stroke="#1e66f5"
+     stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 10h14l-4 -4" />
+    <path d="M17 14h-14l4 4" />
+  </g>
+</svg>

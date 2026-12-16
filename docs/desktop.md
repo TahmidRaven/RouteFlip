@@ -1,0 +1,102 @@
+# RouteFlip desktop
+
+## Current application
+
+RouteFlip 0.2.0 uses one compact Electron interface with Catppuccin Mocha and Latte,
+blue accents, a sun/moon appearance toggle, and locally vendored Tabler Icons (MIT).
+The old Tk interface and design mock-ups have been removed. Both themes are current
+features, not separate versions. Icon sizes and favicon variants are intentional.
+
+Download the installer or portable x64 executable from the
+[latest release](https://github.com/TahmidRaven/RouteFlip/releases/latest).
+Both include Python and Electron; separate developer runtimes are unnecessary.
+The installer is per-user and creates shortcuts. Downloads are unsigned; check
+the release source and `SHA256SUMS.txt` before running them.
+
+Alternatively, developers can install and launch from the repository:
+
+```powershell
+npm ci
+npm run setup:desktop
+python routeflip.py
+```
+
+`launch.vbs` launches without a console; `launch.cmd` keeps launch errors visible.
+Source-launch shortcuts point to `routeflip.py` using Python, with
+`assets/app-icon.ico` as their icon; installer shortcuts point to `RouteFlip.exe`.
+Old `switch.py` callers open the same current UI;
+`switch.py` remains the installation/recovery backend, not another app version.
+
+## Appearance
+
+- Use the sun/moon button to switch Mocha and Latte. Appearance persists separately
+  from relay configuration. Demo appearance does not overwrite real preferences.
+- Windows 11 22H2+ can use native Acrylic when Windows Transparency Effects is
+  enabled and accessibility settings permit it. RouteFlip does not enable this
+  Windows-wide setting automatically.
+- Unsupported systems or accessibility preferences use an opaque fallback.
+- `python routeflip.py --solid` explicitly selects the opaque background.
+- Installed/portable executables also accept `--solid`, `--demo`, and
+  `--theme=latte` / `--theme=mocha` directly.
+- `python routeflip.py --demo --theme latte` previews simulated state without
+  invoking the Python bridge or changing networking.
+
+The README screenshots show demo state composited over sample wallpaper. Raw
+transparent demo captures are retained in `docs/screenshots/`. Neither contains
+the user's private desktop or live network measurements.
+
+## Relay safety and recovery
+
+Opening or closing the UI and changing themes do not change routing or stop the
+relay. Setup, connection changes, and Restore require native confirmation.
+If an operation fails, refresh the state and use Restore if recovery is pending.
+For explicit command-line recovery, `python switch.py restore` restores the saved
+OpenCode configuration; it is not a preview and may reconnect OpenCode.
+
+Do not delete the active relay installation or its settings, credentials,
+startup files, or `installation.json` recovery backup. Existing installations may
+still run from `%USERPROFILE%\.config\opencode\ethernet-relay`; this is active
+runtime compatibility, not an obsolete UI copy. Removing it can break OpenCode's
+configured proxy. VPN configuration, routes, DNS and firewall settings are not
+part of UI cleanup.
+
+Packaged apps copy their SHA-256-verified Python/backend files into
+`%LOCALAPPDATA%\RouteFlip\runtime\<content-hash>` before a non-demo launch. The
+relay's startup command therefore never points into a portable extraction's
+temporary directory. Existing runtime versions are retained because a running
+relay or recovery record may still depend on them; this is not an old UI copy.
+Demo launch does not stage a runtime or invoke Python.
+
+Use **Restore setup before uninstalling the UI**. Uninstall does not call Restore
+automatically, interrupt the relay, delete user data, or change VPN settings. A
+normal uninstall displays this warning; silent uninstall leaves state intact too.
+
+## Release build
+
+```powershell
+npm run build:win
+npm run test:packaged
+```
+
+Run these after source dependency setup, on Windows x64. The builder pins Electron
+and downloads checksum-pinned official CPython 3.14.11. `electron-builder.yml`
+allowlists distributable files. The package smoke check validates all bundled
+runtime hashes, runs the embedded Python bridge against an empty isolated state
+directory, launches both packaged demo themes, and launches the portable wrapper.
+It does not install the application or call live relay mutation commands.
+
+Publish only `dist/RouteFlip-Setup-0.2.0-x64.exe`,
+`dist/RouteFlip-Portable-0.2.0-x64.exe`, and `dist/SHA256SUMS.txt` as download assets.
+Never publish private runtime settings, credentials, or debug logs.
+
+## Validation and assets
+
+```powershell
+python -m unittest discover -p "test_*.py"
+npm test
+```
+
+Optional icon regeneration/checking uses Pillow:
+`python tools/build_icons.py --check`. Prebuilt assets require no Pillow at runtime.
+See [third-party notices](../THIRD_PARTY_NOTICES.md) for the MIT license, pinned
+upstream sources, and adaptation details.

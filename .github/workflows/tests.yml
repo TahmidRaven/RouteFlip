@@ -16,6 +16,18 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Check syntax
-        run: python -m compileall -q relay.py switch.py ui.py reload_relay.py check_live.py
+        run: python -m compileall -q relay.py switch.py reload_relay.py check_live.py routeflip.py desktop_bridge.py
       - name: Run isolated unit tests
         run: python -m unittest discover -p "test_*.py"
+  desktop-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm test

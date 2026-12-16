@@ -332,10 +332,10 @@ class StateAndDemoTests(IsolatedTests):
         spawn.assert_not_called()
 
     def test_demo_does_not_read_state_or_call_backend(self):
-        ui = MagicMock()
-        with patch.dict(sys.modules, {"ui": ui}), patch.object(Path, "exists", side_effect=AssertionError("State probe in demo")), patch.object(Path, "read_text", side_effect=AssertionError("State read in demo")), patch.object(switch, "has_pending_recovery", side_effect=AssertionError("Recovery checked in demo")), patch.object(switch, "installed", side_effect=AssertionError("Backend called in demo")), patch.object(relay, "control", side_effect=AssertionError("Network called in demo")), patch.object(relay, "initialize", side_effect=AssertionError("Init called in demo")):
+        desktop = MagicMock()
+        with patch.dict(sys.modules, {"routeflip": desktop}), patch.object(Path, "exists", side_effect=AssertionError("State probe in demo")), patch.object(Path, "read_text", side_effect=AssertionError("State read in demo")), patch.object(switch, "has_pending_recovery", side_effect=AssertionError("Recovery checked in demo")), patch.object(switch, "installed", side_effect=AssertionError("Backend called in demo")), patch.object(relay, "control", side_effect=AssertionError("Network called in demo")), patch.object(relay, "initialize", side_effect=AssertionError("Init called in demo")):
             switch.main(["--demo"])
-        ui.run_app.assert_called_once_with(switch, relay, demo=True)
+        desktop.launch.assert_called_once_with(["--demo"])
 
     def test_import_does_not_inspect_state_or_require_winreg(self):
         # Import the repository module under another name, with winreg unavailable.

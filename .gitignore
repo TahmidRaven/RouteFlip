@@ -26,6 +26,7 @@ venv/
 env/
 
 # Build outputs and local diagnostics.
+node_modules/
 build/
 dist/
 *.egg-info/
@@ -35,6 +36,9 @@ logs/
 tmp/
 temp/
 screenshots/
+!docs/screenshots/
+!docs/screenshots/window-latte.png
+!docs/screenshots/window-mocha.png
 
 # Local editor / OS files.
 .idea/

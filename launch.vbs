@@ -8,11 +8,11 @@ shell.CurrentDirectory = root
 
 executable = FindExecutable("pyw.exe")
 If executable <> "" Then
-    command = Quote(executable) & " -3 " & Quote(fs.BuildPath(root, "switch.py"))
+    command = Quote(executable) & " -3 " & Quote(fs.BuildPath(root, "routeflip.py"))
 Else
     executable = FindExecutable("pythonw.exe")
     If executable <> "" Then
-        command = Quote(executable) & " " & Quote(fs.BuildPath(root, "switch.py"))
+        command = Quote(executable) & " " & Quote(fs.BuildPath(root, "routeflip.py"))
     Else
         ' Keep errors visible if only a console Python installation is available.
         shell.Run Quote(fs.BuildPath(root, "launch.cmd")), 1, False

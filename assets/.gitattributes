@@ -1,0 +1,5 @@
+# Preserve exact upstream bytes and reproducible generated SVGs on Windows.
+*.svg -text
+licenses/*.txt -text
+*.png binary
+*.ico binary

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-theme="mocha" data-backdrop="solid">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="dark light">
+  <title>RouteFlip</title>
+  <link rel="icon" href="../assets/favicon.ico" sizes="any">
+  <link rel="icon" href="../assets/app-icon.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <div class="window" id="app" aria-label="RouteFlip">
+    <header class="titlebar">
+      <div class="brand"><img class="brand-icon-mocha" src="../assets/app-icon.svg" width="30" height="30" alt=""><img class="brand-icon-latte" src="../assets/app-icon-latte.svg" width="30" height="30" alt=""><span>RouteFlip</span></div>
+      <div class="window-tools">
+        <span class="preview-badge" id="preview-badge" hidden>Preview</span>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to Latte light theme" title="Switch to Latte light theme"><span class="icon icon-sun" id="theme-icon" aria-hidden="true"></span></button>
+        <button class="icon-button window-control" id="minimize" type="button" aria-label="Minimize window" title="Minimize"><span class="icon icon-minus" aria-hidden="true"></span></button>
+        <button class="icon-button window-control close-button" id="close" type="button" aria-label="Close window" title="Close"><span class="icon icon-x" aria-hidden="true"></span></button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="connection" aria-labelledby="headline">
+        <h1 id="headline">A lighter way out.</h1>
+        <p class="subtitle">One small switch. Your choice of route.</p>
+        <div class="toggle-wrap">
+          <button class="route-toggle" id="route-toggle" type="button" role="switch" aria-checked="false" aria-label="Route matched OpenAI traffic via Ethernet" aria-describedby="switch-warning" disabled><span class="toggle-knob" aria-hidden="true"><span class="icon icon-arrows"></span></span></button>
+        </div>
+        <p class="connection-status" id="connection-status" role="status"><span class="status-dot" aria-hidden="true"></span><span id="status-label">Checking local relay…</span></p>
+        <p class="switch-warning" id="switch-warning">Switching can interrupt active OpenAI responses.</p>
+      </section>
+
+      <dl class="route-info" aria-label="Current relay details">
+        <div class="info-row"><dt>Application</dt><dd>OpenCode</dd></div>
+        <div class="info-row"><dt>OpenAI connection</dt><dd id="route-label">Not checked</dd></div>
+        <div class="info-row"><dt>Other destinations</dt><dd>Normal routing</dd></div>
+      </dl>
+
+      <div class="privacy-note"><span class="icon icon-shield" aria-hidden="true"></span><div><strong>VPN settings stay unchanged.</strong><p>Matched OpenAI traffic only.</p></div></div>
+
+      <div class="setup-area" id="setup-area">
+        <button class="setup-button" id="setup" type="button" disabled><span class="icon icon-plug" aria-hidden="true"></span><span id="setup-label">Set up RouteFlip</span></button>
+      </div>
+
+      <footer class="footer">
+        <span class="encryption"><span class="icon icon-lock" aria-hidden="true"></span>TLS · No interception</span>
+        <div class="footer-actions"><button class="text-button" id="restore" type="button" disabled>Restore setup</button><button class="icon-button" id="refresh" type="button" aria-label="Refresh relay status" title="Refresh relay status" disabled><span class="icon icon-refresh" aria-hidden="true"></span></button></div>
+      </footer>
+      <details class="relay-details">
+        <summary>Relay details<span class="icon icon-chevron" aria-hidden="true"></span></summary>
+        <dl><div><dt>Bypass adapter</dt><dd id="adapter">—</dd></div><div><dt>OpenAI tunnels</dt><dd id="openai-tunnels">—</dd></div><div><dt>Other relay tunnels</dt><dd id="other-tunnels">—</dd></div></dl>
+        <p>Counts describe this relay, not VPN health or all device traffic.</p>
+      </details>
+      <p class="notice" id="notice" role="status" aria-live="polite" aria-atomic="true">Checking existing setup. No settings are changed on launch.</p>
+    </main>
+  </div>
+</body>
+</html>

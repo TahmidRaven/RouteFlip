@@ -1,0 +1,29 @@
+{
+  "name": "routeflip-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Compact Catppuccin desktop controls for the RouteFlip local relay",
+  "author": "TahmidRaven",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TahmidRaven/RouteFlip.git"
+  },
+  "main": "desktop/main.cjs",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "setup:desktop": "node node_modules/electron/install.js",
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node --test desktop/main.test.cjs desktop/renderer.test.cjs desktop/runtime.test.cjs",
+    "prepare:runtime": "node tools/prepare_runtime.cjs",
+    "build:win": "npm run prepare:runtime && electron-builder --win --x64 --publish never",
+    "test:packaged": "python tools/check_package.py"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}
