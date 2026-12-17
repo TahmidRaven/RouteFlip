@@ -1,0 +1,104 @@
+name: Publish portable release asset
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing published release tag to build
+        required: true
+        default: v0.2.1
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-portable-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run setup:desktop
+      - run: python -m unittest discover -p "test_*.py"
+      - run: npm test
+      - run: npm run build:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - run: npm run test:packaged
+      - name: Publish only the verified portable and refresh checksums
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Gh([string[]]$Arguments) {
+            $output = & gh @Arguments
+            if ($LASTEXITCODE -ne 0) { throw "GitHub operation failed: $($Arguments[0])" }
+            return $output
+          }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = $env:RELEASE_TAG
+          $repo = $env:RELEASE_REPO
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or $tag -cne "v$version") {
+            throw 'Release tag must match the checked-out application version.'
+          }
+          $api = "repos/$repo/releases/tags/$tag"
+          $release = Invoke-Gh -Arguments @('api', $api) | ConvertFrom-Json
+          if ($release.draft) { throw 'This workflow only adds a portable to an already published release.' }
+          $setupName = "RouteFlip-Setup-$version-x64.exe"
+          $portableName = "RouteFlip-Portable-$version-x64.exe"
+          $setup = @($release.assets | Where-Object name -eq $setupName)
+          if ($setup.Count -ne 1 -or $setup[0].state -ne 'uploaded' -or $setup[0].digest -notmatch '^sha256:[a-f0-9]{64}$') {
+            throw 'A verified published installer is required and will not be replaced.'
+          }
+          $setupId = $setup[0].id
+          $setupDigest = $setup[0].digest
+          $portablePath = Join-Path dist $portableName
+          $portableHash = (Get-FileHash -LiteralPath $portablePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $existing = @($release.assets | Where-Object name -eq $portableName)
+          if ($existing.Count -gt 0) {
+            if ($existing.Count -ne 1 -or $existing[0].state -ne 'uploaded' -or $existing[0].digest -cne "sha256:$portableHash") {
+              throw 'A different or incomplete portable already exists; refusing to overwrite it.'
+            }
+          } else {
+            Invoke-Gh -Arguments @('release', 'upload', $tag, $portablePath, '--repo', $repo)
+          }
+          $release = Invoke-Gh -Arguments @('api', $api) | ConvertFrom-Json
+          $portable = @($release.assets | Where-Object name -eq $portableName)
+          $currentSetup = @($release.assets | Where-Object name -eq $setupName)
+          if ($currentSetup.Count -ne 1 -or $currentSetup[0].id -ne $setupId -or $currentSetup[0].digest -cne $setupDigest) {
+            throw 'Published installer changed during upload; refusing to change checksums.'
+          }
+          if ($portable.Count -ne 1 -or $portable[0].state -ne 'uploaded' -or $portable[0].digest -cne "sha256:$portableHash" -or $portable[0].size -ne (Get-Item $portablePath).Length) {
+            throw 'Portable upload failed its SHA-256/size verification.'
+          }
+          # Keep the ORIGINAL published installer's checksum, not the rebuilt one.
+          $setupHash = $setupDigest.Substring(7)
+          $checksums = "$setupHash  $setupName`n$portableHash  $portableName`n"
+          [IO.File]::WriteAllText((Join-Path $PWD 'dist/SHA256SUMS.txt'), $checksums, [Text.Encoding]::ASCII)
+          Invoke-Gh -Arguments @('release', 'upload', $tag, 'dist/SHA256SUMS.txt', '--repo', $repo, '--clobber')
+          $release = Invoke-Gh -Arguments @('api', $api) | ConvertFrom-Json
+          $checksumAsset = @($release.assets | Where-Object name -eq 'SHA256SUMS.txt')
+          $checksumHash = (Get-FileHash dist/SHA256SUMS.txt -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($checksumAsset.Count -ne 1 -or $checksumAsset[0].digest -cne "sha256:$checksumHash") {
+            throw 'Published checksum file failed verification.'
+          }
+          Invoke-Gh -Arguments @('release', 'edit', $tag, '--repo', $repo, '--notes-file', "docs/releases/$version.md")
+          Write-Output "Portable published and verified. Existing installer preserved: $setupId"
+          Write-Output $checksums

@@ -109,6 +109,14 @@ Publish only `dist/RouteFlip-Setup-0.2.1-x64.exe`,
 `dist/RouteFlip-Portable-0.2.1-x64.exe`, and `dist/SHA256SUMS.txt` as download assets.
 Never publish private runtime settings, credentials, or debug logs.
 
+For interrupted portable uploads, manually dispatch **Publish portable release
+asset** with the existing release tag. It builds and tests that tag on a Windows
+runner, uploads only the portable, verifies GitHub's file digest, and refreshes the
+checksums and release notes. The original published installer is not replaced.
+Binary builds can differ in timestamps, so this workflow computes the portable's
+new digest and retains the existing installer's published digest. It stops rather
+than overwriting a different portable that is already present.
+
 ## Validation and assets
 
 ```powershell

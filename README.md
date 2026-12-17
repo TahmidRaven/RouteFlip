@@ -116,6 +116,8 @@ npm run test:packaged
 
 Artifacts and `SHA256SUMS.txt` are written to `dist/`. The build downloads official CPython **3.14.11** and verifies its pinned SHA-256 against the published SPDX checksum. Release files contain only allowlisted UI assets and bundled runtime files, never local relay settings. The **Windows release build** GitHub Actions workflow can reproduce and upload the artifacts on manual dispatch; it does not publish a release automatically.
 
+If a large portable upload from a PC is interrupted, the manual **Publish portable release asset** workflow can build an existing published release tag on GitHub's Windows runner, run all package checks, and upload just the portable there. It preserves the original installer and updates checksums for the actual published files. It refuses to overwrite a different existing portable.
+
 ## Validation
 
 Run the isolated Python and desktop tests:
