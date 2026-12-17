@@ -116,6 +116,9 @@ checksums and release notes. The original published installer is not replaced.
 Binary builds can differ in timestamps, so this workflow computes the portable's
 new digest and retains the existing installer's published digest. It stops rather
 than overwriting a different portable that is already present.
+The dedicated `publish-portable-0.2.1` push tag can also trigger this recovery
+workflow for 0.2.1 when the local GitHub API connection is unavailable. It does
+not move or replace the application's `v0.2.1` release tag.
 
 ## Validation and assets
 
