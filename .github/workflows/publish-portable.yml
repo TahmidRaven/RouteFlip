@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - publish-portable-0.2.1
+      - publish-portable-0.2.1-r*
   workflow_dispatch:
     inputs:
       tag:
@@ -27,6 +28,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || 'v0.2.1' }}
+      - name: Check out recovery build tools
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .build-tools
+          persist-credentials: false
+      - name: Apply extraction fix without changing tagged application files
+        shell: pwsh
+        run: Copy-Item .build-tools/tools/prepare_runtime.cjs tools/prepare_runtime.cjs -Force
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

@@ -30,10 +30,16 @@ async function main() {
     fs.writeFileSync(archive, bytes);
   }
   fs.mkdirSync(python, { recursive: true });
-  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    'Expand-Archive -LiteralPath $env:ROUTEFLIP_ARCHIVE -DestinationPath $env:ROUTEFLIP_EXTRACT -Force'], {
-    env: { ...process.env, ROUTEFLIP_ARCHIVE: archive, ROUTEFLIP_EXTRACT: python }, windowsHide: true,
+  // Expand-Archive can emit a non-terminating error with exit code zero when
+  // Windows PowerShell inherits a PowerShell 7 module path on hosted runners.
+  // Use build-time Python's ZIP reader and fail before packaging incomplete bits.
+  execFileSync('python', ['-c',
+    'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', archive, python], {
+    windowsHide: true, stdio: 'pipe',
   });
+  for (const name of ['python.exe', 'pythonw.exe', 'python314.dll', 'python314.zip', 'LICENSE.txt']) {
+    if (!fs.existsSync(path.join(python, name))) throw new Error(`Incomplete CPython extraction: missing ${name}`);
+  }
   // Keep isolated mode; do not enable user site-packages, PYTHONPATH or pip.
   fs.writeFileSync(path.join(python, 'python314._pth'), 'python314.zip\n.\n../backend\n');
   fs.mkdirSync(backend, { recursive: true });

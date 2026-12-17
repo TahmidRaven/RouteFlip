@@ -119,6 +119,11 @@ than overwriting a different portable that is already present.
 The dedicated `publish-portable-0.2.1` push tag can also trigger this recovery
 workflow for 0.2.1 when the local GitHub API connection is unavailable. It does
 not move or replace the application's `v0.2.1` release tag.
+Recovery attempts can use `publish-portable-0.2.1-r*` tags. The workflow checks out
+the tagged application but overlays its current ZIP-extraction build helper;
+application files remain from the original release tag. Extraction uses build-time
+Python and checks for executables, the standard library, and the full license
+before packaging, rather than trusting a PowerShell command's exit code alone.
 
 ## Validation and assets
 
