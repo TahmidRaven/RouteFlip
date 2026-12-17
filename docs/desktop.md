@@ -124,6 +124,13 @@ the tagged application but overlays its current ZIP-extraction build helper;
 application files remain from the original release tag. Extraction uses build-time
 Python and checks for executables, the standard library, and the full license
 before packaging, rather than trusting a PowerShell command's exit code alone.
+The recovery build also normalizes the portable launcher's extracted path with
+Windows `GetLongPathNameW` and quotes the executable path. This avoids short TEMP
+aliases disagreeing with Chromium's file URLs while retaining strict IPC checks.
+Only the pinned electron-builder 26.18.0 launcher template is patched; unknown
+templates fail closed. Application source files in the release tag stay unchanged.
+Recovery validation also explicitly launches the portable with a Windows short
+TEMP alias and requires a real demo capture; exit code zero alone is insufficient.
 
 ## Validation and assets
 

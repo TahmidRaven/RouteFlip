@@ -56,6 +56,7 @@ async function main() {
   }
   const manifest = { python: { version, url, sha256, checksumSource: `${url}.spdx.json` }, files };
   fs.writeFileSync(path.join(runtime, 'runtime-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  require('./fix_portable_paths.cjs').fixPortablePaths(root);
   console.log(`Prepared CPython ${version} + ${Object.keys(files).length} runtime files; SHA-256 verified.`);
 }
 

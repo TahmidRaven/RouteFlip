@@ -159,7 +159,23 @@ def main():
         capture = sandbox / "portable.png"
         portable = DIST / f"RouteFlip-Portable-{version}-x64.exe"
         run([str(portable), "--demo", "--theme=latte", f"--capture={capture}"], environment)
+        assert capture.is_file(), "Portable launcher exited without producing its demo capture"
         assert capture.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        # Exercise the runner's problematic 8.3 TEMP alias explicitly, even on
+        # developer machines whose ordinary profile/temp paths are already long.
+        import ctypes
+        short_temp = sandbox / "portable-temporary-directory"
+        short_temp.mkdir()
+        get_short = ctypes.windll.kernel32.GetShortPathNameW
+        get_short.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint]
+        get_short.restype = ctypes.c_uint
+        short_buffer = ctypes.create_unicode_buffer(32768)
+        assert get_short(str(short_temp), short_buffer, len(short_buffer)), "Cannot resolve test TEMP path"
+        short_environment = {**environment, "TEMP": short_buffer.value, "TMP": short_buffer.value}
+        short_capture = sandbox / "portable-short-temp.png"
+        run([str(portable), "--demo", "--theme=mocha", f"--capture={short_capture}"], short_environment)
+        assert short_capture.is_file(), "Portable launch failed with a Windows short TEMP alias"
+        assert short_capture.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         assert not (sandbox / "private-state").exists(), "Demo created relay state"
         check_tray(PACKAGE / "RouteFlip.exe", sandbox, environment)
 

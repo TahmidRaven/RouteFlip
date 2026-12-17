@@ -34,9 +34,12 @@ jobs:
           ref: ${{ github.sha }}
           path: .build-tools
           persist-credentials: false
-      - name: Apply extraction fix without changing tagged application files
+      - name: Apply recovery build and validation fixes without changing application files
         shell: pwsh
-        run: Copy-Item .build-tools/tools/prepare_runtime.cjs tools/prepare_runtime.cjs -Force
+        run: |
+          Copy-Item .build-tools/tools/prepare_runtime.cjs tools/prepare_runtime.cjs -Force
+          Copy-Item .build-tools/tools/fix_portable_paths.cjs tools/fix_portable_paths.cjs -Force
+          Copy-Item .build-tools/tools/check_package.py tools/check_package.py -Force
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -48,6 +51,7 @@ jobs:
       - run: npm run setup:desktop
       - run: python -m unittest discover -p "test_*.py"
       - run: npm test
+      - run: node --test .build-tools/tools/fix_portable_paths.test.cjs
       - run: npm run build:win
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
