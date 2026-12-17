@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
@@ -18,6 +19,79 @@ def run(arguments, environment):
     if result.returncode:
         raise RuntimeError(f"Package smoke check failed: {result.stderr[-2000:]}")
     return result.stdout.strip()
+
+
+def check_tray(executable, sandbox, environment):
+    """Exercise real tray lifecycle with disposable state, never the live relay."""
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.windll.user32
+    user.IsWindowVisible.argtypes = [wintypes.HWND]
+    user.IsIconic.argtypes = [wintypes.HWND]
+    user.IsWindow.argtypes = [wintypes.HWND]
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    send = user.SendMessageTimeoutW
+    send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+                     wintypes.UINT, wintypes.UINT, ctypes.POINTER(ctypes.c_size_t)]
+    send.restype = wintypes.LPARAM
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    local = sandbox / "tray-local-data"
+    local.mkdir()
+    isolated = {**environment, "LOCALAPPDATA": str(local)}
+    arguments = [str(executable), f"--user-data-dir={sandbox / 'tray-ui-data'}", "--solid"]
+    # This exact test-owned process is the only process cleanup may terminate.
+    process = subprocess.Popen(arguments, env=isolated, cwd=ROOT,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def wait_for(predicate, description):
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise AssertionError(f"Isolated tray UI exited during {description}")
+            result = predicate()
+            if result:
+                return result
+            time.sleep(0.05)  # Functional GUI wait, not a relay/network retry.
+        raise AssertionError(f"Timed out waiting for {description}")
+
+    def find_window():
+        matches = []
+
+        @callback_type
+        def inspect(hwnd, _):
+            pid = wintypes.DWORD()
+            user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value == process.pid:
+                title = ctypes.create_unicode_buffer(256)
+                user.GetWindowTextW(hwnd, title, len(title))
+                if title.value == "RouteFlip" and user.IsWindowVisible(hwnd):
+                    matches.append(hwnd)
+            return True
+
+        user.EnumWindows(inspect, 0)
+        return matches[0] if matches else None
+
+    def message(hwnd, kind, parameter=0):
+        result = ctypes.c_size_t()
+        assert send(hwnd, kind, parameter, 0, 2, 5000, ctypes.byref(result)), "Tray UI stopped responding"
+
+    try:
+        hwnd = wait_for(find_window, "isolated packaged window")
+        message(hwnd, 0x0010)  # WM_CLOSE must hide, not destroy or exit.
+        wait_for(lambda: user.IsWindow(hwnd) and not user.IsWindowVisible(hwnd), "close-to-tray")
+        run(arguments, isolated)  # Second-instance handling must reopen this same window.
+        wait_for(lambda: user.IsWindowVisible(hwnd), "tray-window reopen")
+        message(hwnd, 0x0112, 0xF020)  # WM_SYSCOMMAND / SC_MINIMIZE.
+        wait_for(lambda: not user.IsWindowVisible(hwnd) and not user.IsIconic(hwnd), "native minimize-to-tray")
+        assert not (sandbox / "private-state").exists(), "Tray lifecycle created relay state"
+        print("Native packaged tray close/minimize/reopen passed with isolated state.")
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=10)
 
 
 def main():
@@ -37,6 +111,9 @@ def main():
                    "console.log(JSON.stringify(Object.fromEntries(files.map(file=>[file,"
                    "crypto.createHash('sha256').update(asar.extractFile(process.argv[1],file)).digest('hex')]))));")
     hashes = json.loads(run(["node", "-e", hash_script, str(PACKAGE / "resources" / "app.asar"), json.dumps(current_files)], dict(os.environ)))
+    packaged_version = run(["node", "-e", "console.log(JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json')).version)",
+                            str(PACKAGE / "resources" / "app.asar")], dict(os.environ))
+    assert packaged_version == version, "Packaged application version differs from source"
     for name, actual in hashes.items():
         if name != "package.json":  # The packager removes build-only metadata.
             assert actual == hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), f"Stale packaged UI: {name}"
@@ -84,6 +161,7 @@ def main():
         run([str(portable), "--demo", "--theme=latte", f"--capture={capture}"], environment)
         assert capture.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         assert not (sandbox / "private-state").exists(), "Demo created relay state"
+        check_tray(PACKAGE / "RouteFlip.exe", sandbox, environment)
 
     # Exact output allowlist: never include configuration, logs, caches or source files.
     artifacts = [DIST / f"RouteFlip-{kind}-{version}-x64.exe" for kind in ("Setup", "Portable")]

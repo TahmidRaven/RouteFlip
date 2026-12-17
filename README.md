@@ -17,10 +17,11 @@ RouteFlip sends supported OpenAI traffic over your **Ethernet** adapter while le
 - Free, locally vendored **Tabler Icons (MIT)** and matching app/window/favicon assets. No AI-generated artwork.
 - Ethernet / normal-routing selection, asynchronous status checks, and native setup/switch/restore confirmations.
 - A completely isolated `--demo` preview; it cannot change your live connection.
+- Windows notification-area icon: click to open, close/minimize to hide, and right-click for **Open**, **Hide**, or **Quit**.
 
 The Electron desktop shell talks to the existing Python relay through a restricted local helper. It does not expose relay credentials to the page, load remote scripts, change VPN settings, or create another network listener. Theme changes only save appearance preferences.
 
-Closing the desktop window leaves the relay running. Appearance is stored separately in Electron's per-user RouteFlip data directory; it does not change the relay's mode or credentials.
+Closing or minimizing the desktop window hides it to the Windows tray, leaving the relay running. If the icon is in the hidden-icons overflow, click the taskbar **^** arrow; drag the RouteFlip icon onto the taskbar to keep it visible. Click the icon (or launch RouteFlip again) to reopen the window. Right-click **Quit RouteFlip** to exit the UI; the relay keeps running. Demo windows do not create tray icons, and if a tray icon cannot be created, closing exits the UI normally. Appearance is stored separately in Electron's per-user RouteFlip data directory; it does not change the relay's mode or credentials.
 
 ## How it works
 
@@ -49,8 +50,8 @@ Use only on devices and networks where you have authorization. Follow your organ
 
 Get the [latest GitHub release](https://github.com/TahmidRaven/RouteFlip/releases/latest):
 
-- **`RouteFlip-Setup-0.2.0-x64.exe`** — per-user installer with desktop/Start-menu shortcuts; no administrator access required.
-- **`RouteFlip-Portable-0.2.0-x64.exe`** — run without installing the UI. Its relay runtime/settings still persist in your user profile.
+- **`RouteFlip-Setup-0.2.1-x64.exe`** — per-user installer with desktop/Start-menu shortcuts; no administrator access required.
+- **`RouteFlip-Portable-0.2.1-x64.exe`** — run without installing the UI. Its relay runtime/settings still persist in your user profile.
 - **`SHA256SUMS.txt`** — SHA-256 checksums for both downloads.
 
 These builds are **unsigned**. Windows may display an unknown-publisher/SmartScreen warning; verify the download source and checksum. Installation/launch alone does not enable the relay. Choose **Set up RouteFlip** explicitly when ready.

@@ -2,7 +2,7 @@
 
 ## Current application
 
-RouteFlip 0.2.0 uses one compact Electron interface with Catppuccin Mocha and Latte,
+RouteFlip 0.2.1 uses one compact Electron interface with Catppuccin Mocha and Latte,
 blue accents, a sun/moon appearance toggle, and locally vendored Tabler Icons (MIT).
 The old Tk interface and design mock-ups have been removed. Both themes are current
 features, not separate versions. Icon sizes and favicon variants are intentional.
@@ -45,6 +45,24 @@ The README screenshots show demo state composited over sample wallpaper. Raw
 transparent demo captures are retained in `docs/screenshots/`. Neither contains
 the user's private desktop or live network measurements.
 
+## Windows tray
+
+Normal Windows launches create a RouteFlip notification-area icon. Close or
+minimize the window to hide it to the tray. Click the icon, choose **Open RouteFlip**
+from its right-click menu, or use the desktop shortcut again to reopen the window.
+Windows may initially put the icon behind the taskbar **^** arrow; drag it onto
+the taskbar to keep it visible.
+
+The menu also offers **Hide to tray** and **Quit RouteFlip (relay keeps running)**.
+These actions only manage the UI. They do not change the connection mode, stop
+the relay, or restore/uninstall OpenCode settings. Quit remains blocked while a
+connection operation is pending. Demo windows create no tray icon; if Windows
+cannot create one, normal close/minimize behavior is retained so the app cannot
+become inaccessible in the background.
+
+Tray support is included in the 0.2.1 installer and portable downloads. The original
+0.2.0 downloads do not contain this feature.
+
 ## Relay safety and recovery
 
 Opening or closing the UI and changing themes do not change routing or stop the
@@ -83,10 +101,12 @@ and downloads checksum-pinned official CPython 3.14.11. `electron-builder.yml`
 allowlists distributable files. The package smoke check validates all bundled
 runtime hashes, runs the embedded Python bridge against an empty isolated state
 directory, launches both packaged demo themes, and launches the portable wrapper.
+It also launches an isolated non-demo packaged UI and checks that native close and
+minimize hide it to the tray, while a second launch reopens the same window.
 It does not install the application or call live relay mutation commands.
 
-Publish only `dist/RouteFlip-Setup-0.2.0-x64.exe`,
-`dist/RouteFlip-Portable-0.2.0-x64.exe`, and `dist/SHA256SUMS.txt` as download assets.
+Publish only `dist/RouteFlip-Setup-0.2.1-x64.exe`,
+`dist/RouteFlip-Portable-0.2.1-x64.exe`, and `dist/SHA256SUMS.txt` as download assets.
 Never publish private runtime settings, credentials, or debug logs.
 
 ## Validation and assets

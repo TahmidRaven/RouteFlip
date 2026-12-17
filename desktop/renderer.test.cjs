@@ -112,6 +112,17 @@ test('startup performs exactly one state read and one host metadata read with no
   assert.equal(h.document.documentElement.dataset.backdrop, 'acrylic');
 });
 
+test('window buttons explain tray behavior only when the host confirms a tray icon exists', async () => {
+  for (const tray of [true, false, 'true']) {
+    const h = harness(ready({ tray }));
+    h.bridge.getInfo = async () => ({ theme: 'mocha', tray });
+    await h.controller.start();
+    assert.equal(h.element('close').attributes['aria-label'], tray === true ? 'Hide to Windows tray' : 'Close window');
+    assert.equal(h.element('minimize').title, tray === true ? 'Hide to Windows tray' : 'Minimize window');
+    assert.deepEqual(h.calls, [['getState']]);
+  }
+});
+
 test('host appearance initializes independently even when Python state inspection fails', async () => {
   const h = harness();
   h.bridge.getInfo = async () => {

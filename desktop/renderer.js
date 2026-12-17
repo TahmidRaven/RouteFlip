@@ -95,7 +95,7 @@
     const preview = !bridge;
     let snapshot = {};
     let theme = 'mocha';
-    const appearance = { theme: 'mocha', demo: false, backdrop: 'solid' };
+    const appearance = { theme: 'mocha', demo: false, backdrop: 'solid', tray: false };
     let busy = false;
     let notice = preview ? 'Preview only · Network actions are disabled. No settings will change.' : 'Checking existing setup. No settings are changed on launch.';
     let noticeTone = 'neutral';
@@ -134,6 +134,11 @@
       byId('refresh').disabled = view.refreshDisabled;
       byId('minimize').disabled = busy || preview;
       byId('close').disabled = busy || preview;
+      for (const id of ['minimize', 'close']) {
+        const label = appearance.tray ? 'Hide to Windows tray' : id === 'close' ? 'Close window' : 'Minimize window';
+        byId(id).title = label;
+        byId(id).setAttribute('aria-label', label);
+      }
       const status = view.known && !preview ? view.state.status : null;
       text('adapter', status ? status.adapter : '—');
       text('openai-tunnels', status ? status.openai_tunnels : '—');
@@ -147,6 +152,7 @@
       if (THEMES.includes(value.theme)) applyTheme(value.theme);
       if (BACKDROPS.includes(value.backdrop)) appearance.backdrop = value.backdrop;
       if (typeof value.demo === 'boolean') appearance.demo = value.demo;
+      if (typeof value.tray === 'boolean') appearance.tray = value.tray;
     }
 
     function acceptSnapshot(value) {

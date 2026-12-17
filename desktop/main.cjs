@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, nativeTheme, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, dialog, Menu, Tray } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -21,13 +21,7 @@ if (capturePath && !demo) throw new Error('Image capture is available only in is
 app.setName('RouteFlip');
 app.setAppUserModelId('com.tahmidraven.routeflip');
 const ownsInstance = demo || app.requestSingleInstanceLock();
-app.on('second-instance', () => {
-  if (win) {
-    if (win.isMinimized()) win.restore();
-    win.show();
-    win.focus();
-  }
-});
+app.on('second-instance', () => showWindow());
 if (demo) {
   const isolated = path.join(os.tmpdir(), 'opencode', 'routeflip-desktop-demo');
   fs.mkdirSync(isolated, { recursive: true });
@@ -41,7 +35,50 @@ let mutationBusy = false;
 let snapshot = null;
 let demoMode = 'ethernet';
 let bridge;
+let tray = null;
+let quitting = false;
 const preferences = () => path.join(app.getPath('userData'), 'appearance.json');
+
+function showWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function hideWindow() {
+  if (!win || win.isDestroyed() || mutationBusy) return;
+  // Electron can treat a minimized Windows widget as already invisible, making
+  // hide() a no-op that leaves its taskbar button. Restore before hiding it.
+  if (win.isMinimized()) win.restore();
+  win.hide();
+}
+
+function operationNotice() {
+  showWindow();
+  dialog.showMessageBox(win, { type: 'info', message: 'A connection operation is still running.', detail: 'Wait for it to finish before quitting RouteFlip.' });
+}
+
+function createTray() {
+  // Demos must terminate normally and never leave a background tray process.
+  if (demo || process.platform !== 'win32') return;
+  try {
+    tray = new Tray(path.join(root, 'assets', 'app-icon.ico'));
+    tray.setToolTip('RouteFlip — Click to open');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Open RouteFlip', click: showWindow },
+      { label: 'Hide to tray', click: hideWindow },
+      { type: 'separator' },
+      { label: 'Quit RouteFlip (relay keeps running)', click: () => app.quit() },
+    ]));
+    tray.on('click', showWindow);
+    tray.on('double-click', showWindow);
+  } catch {
+    // If the shell cannot create a tray icon, closing must still really exit.
+    if (tray) tray.destroy();
+    tray = null;
+  }
+}
 
 function assertSender(event) {
   if (!win || event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
@@ -51,7 +88,7 @@ function assertSender(event) {
 }
 
 function decorate(state) {
-  return { ...state, theme, demo, backdrop, version: app.getVersion() };
+  return { ...state, theme, demo, backdrop, tray: Boolean(tray), version: app.getVersion() };
 }
 
 async function getState() {
@@ -125,6 +162,7 @@ app.whenReady().then(() => {
     catch { backdrop = 'solid'; updateNativeTheme(); }
   }
   Menu.setApplicationMenu(null);
+  createTray();
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.webContents.on('will-redirect', event => event.preventDefault());
@@ -135,12 +173,24 @@ app.whenReady().then(() => {
   win.on('close', event => {
     if (mutationBusy) {
       event.preventDefault();
-      dialog.showMessageBox(win, { type: 'info', message: 'A connection operation is still running.', detail: 'Wait for it to finish before closing RouteFlip.' });
+      operationNotice();
+    } else if (tray && !quitting) {
+      event.preventDefault();
+      hideWindow();
+    }
+  });
+  win.on('minimize', () => {
+    if (tray && !mutationBusy) {
+      // Finish the native event first, and ignore a stale minimize after the
+      // user has reopened the window. Our titlebar hides directly instead.
+      setImmediate(() => {
+        if (tray && !quitting && !win.isDestroyed() && win.isMinimized()) hideWindow();
+      });
     }
   });
 
   ipcMain.handle('routeflip:state', event => { assertSender(event); return getState(); });
-  ipcMain.handle('routeflip:info', event => { assertSender(event); return { theme, demo, backdrop, version: app.getVersion() }; });
+  ipcMain.handle('routeflip:info', event => { assertSender(event); return { theme, demo, backdrop, tray: Boolean(tray), version: app.getVersion() }; });
   ipcMain.handle('routeflip:theme', event => { assertSender(event); return theme; });
   ipcMain.handle('routeflip:set-theme', (event, value) => {
     assertSender(event);
@@ -153,7 +203,12 @@ app.whenReady().then(() => {
   ipcMain.handle('routeflip:install', event => { assertSender(event); return confirmOperation('install'); });
   ipcMain.handle('routeflip:mode', (event, value) => { assertSender(event); return confirmOperation('mode', validateMode(value)); });
   ipcMain.handle('routeflip:restore', event => { assertSender(event); return confirmOperation('restore'); });
-  ipcMain.on('routeflip:minimize', event => { assertSender(event); win.minimize(); });
+  ipcMain.on('routeflip:minimize', event => {
+    assertSender(event);
+    if (mutationBusy) return;
+    if (tray) hideWindow();
+    else win.minimize();
+  });
   ipcMain.on('routeflip:close', event => { assertSender(event); win.close(); });
 
   win.once('ready-to-show', () => win.show());
@@ -191,3 +246,14 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+app.on('before-quit', event => {
+  if (mutationBusy) {
+    event.preventDefault();
+    operationNotice();
+  } else {
+    quitting = true;
+  }
+});
+app.on('will-quit', () => {
+  if (tray) { tray.destroy(); tray = null; }
+});

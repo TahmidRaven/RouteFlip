@@ -7,6 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 const { validateTheme, validateMode, readTheme, saveTheme, supportsAcrylic, bridgeArguments, createBridge } = require('./host.cjs');
+const packageVersion = require('../package.json').version;
 
 test('only Catppuccin Mocha and Latte are accepted', () => {
   assert.equal(validateTheme('mocha'), 'mocha');
@@ -54,35 +55,62 @@ test('unexpected helper output never leaks stderr to the renderer', async () => 
   await assert.rejects(createBridge('project', fake, {})('status'), error => !error.message.includes('secret') && !error.message.includes('private credentials'));
 });
 
-async function fakeDesktop({ demo = false, confirmation = 0, packaged = false } = {}) {
+async function fakeDesktop({ demo = false, confirmation = 0, packaged = false, trayFailure = false } = {}) {
   const handlers = new Map();
   const backendCalls = [];
   const preferenceWrites = [];
   const runtimeCalls = [];
   const bridgeConfigurations = [];
+  const appEvents = new Map();
+  const windowEvents = new Map();
+  const trays = [];
+  const timers = [];
+  let quitCalls = 0;
   const state = { installed: true, pendingRecovery: false, warning: null,
     status: { mode: 'ethernet', adapter: 'Ethernet', openai_tunnels: 1, other_tunnels: 1 } };
   let window;
   let options;
   const electron = {
     app: { isPackaged: packaged, setName() {}, setAppUserModelId() {}, requestSingleInstanceLock: () => true,
-      on() {}, setPath() {}, getPath: () => '/private-routeflip-appearance',
-      getVersion: () => '0.2.0', whenReady: () => Promise.resolve(), quit() {} },
+      on: (name, callback) => appEvents.set(name, callback), setPath() {}, getPath: () => '/private-routeflip-appearance',
+      getVersion: () => packageVersion, whenReady: () => Promise.resolve(), quit() { quitCalls++; } },
     BrowserWindow: class {
       constructor(value) {
         options = value;
+        this.visible = true;
+        this.minimized = false;
         this.webContents = { mainFrame: { url: pathToFileURL(path.join(__dirname, 'index.html')).href },
           session: { setPermissionRequestHandler() {}, webRequest: { onBeforeRequest() {} } },
           setWindowOpenHandler() {}, on() {} };
         window = this;
       }
-      setBackgroundMaterial() {} setBackgroundColor() {} on() {} once() {} loadFile() {}
-      minimize() {} close() {} show() {} focus() {} isMinimized() { return false; }
+      setBackgroundMaterial() {} setBackgroundColor() {}
+      on(name, callback) { windowEvents.set(name, callback); }
+      once() {} loadFile() {}
+      minimize() { this.minimized = true; windowEvents.get('minimize')?.(); }
+      close() {} show() { this.visible = true; }
+      hide() { if (!this.minimized) this.visible = false; }
+      focus() {} isMinimized() { return this.minimized; }
+      restore() { this.minimized = false; }
+      isDestroyed() { return false; }
     },
     ipcMain: { handle: (name, callback) => handlers.set(name, callback), on() {} },
     nativeTheme: { shouldUseHighContrastColors: false, prefersReducedTransparency: false },
     dialog: { showMessageBox: async () => ({ response: confirmation }), showErrorBox() {} },
-    Menu: { setApplicationMenu() {} },
+    Menu: { setApplicationMenu() {}, buildFromTemplate: template => template },
+    Tray: class {
+      constructor(icon) {
+        if (trayFailure) throw new Error('Tray unavailable');
+        this.icon = icon;
+        this.events = new Map();
+        this.destroyed = false;
+        trays.push(this);
+      }
+      setToolTip(value) { this.tooltip = value; }
+      setContextMenu(menu) { this.menu = menu; }
+      on(name, callback) { this.events.set(name, callback); }
+      destroy() { this.destroyed = true; }
+    },
   };
   const helpers = {
     validateTheme, validateMode, readTheme: () => 'latte',
@@ -108,11 +136,13 @@ async function fakeDesktop({ demo = false, confirmation = 0, packaged = false } 
     require: fakeRequire, __dirname,
     process: { argv: ['electron', '.', ...(demo ? ['--demo'] : [])], platform: 'win32',
       env: { LOCALAPPDATA: '/local-data', ROUTEFLIP_PYTHON: 'untrusted-system-python' }, resourcesPath: '/packaged/resources' },
-    console,
+    console, setImmediate: callback => timers.push(callback),
   });
   await new Promise(resolve => setImmediate(resolve));
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  return { handlers, backendCalls, preferenceWrites, runtimeCalls, bridgeConfigurations, event, options };
+  return { handlers, backendCalls, preferenceWrites, runtimeCalls, bridgeConfigurations, event, options,
+    appEvents, windowEvents, trays, window, quitCalls: () => quitCalls,
+    flushTimers() { timers.splice(0).forEach(callback => callback()); } };
 }
 
 test('desktop startup and theme switching never initialize or mutate the relay', async () => {
@@ -165,4 +195,79 @@ test('packaged demo does not stage the runtime or invoke any Python', async () =
   await desktop.handlers.get('routeflip:state')(desktop.event);
   assert.equal(desktop.runtimeCalls.length, 0);
   assert.equal(desktop.backendCalls.length, 0);
+});
+
+test('Windows tray is created without reading or changing relay state', async () => {
+  const desktop = await fakeDesktop();
+  assert.equal(desktop.trays.length, 1);
+  assert.match(desktop.trays[0].icon, /app-icon\.ico$/);
+  assert.match(desktop.trays[0].tooltip, /Click to open/);
+  assert.equal(desktop.backendCalls.length, 0);
+  assert.equal(desktop.handlers.get('routeflip:info')(desktop.event).tray, true);
+});
+
+test('close and minimize hide to tray; clicking the icon and reopening restore the window', async () => {
+  const desktop = await fakeDesktop();
+  let prevented = false;
+  desktop.windowEvents.get('close')({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(desktop.window.visible, false);
+  assert.equal(desktop.quitCalls(), 0);
+  desktop.trays[0].events.get('click')();
+  assert.equal(desktop.window.visible, true);
+  desktop.window.minimize();
+  desktop.flushTimers();
+  assert.equal(desktop.window.visible, false);
+  desktop.appEvents.get('second-instance')();
+  assert.equal(desktop.window.visible, true);
+  assert.equal(desktop.window.minimized, false);
+  assert.equal(desktop.backendCalls.length, 0);
+});
+
+test('a deferred native minimize never re-hides a window reopened from the tray', async () => {
+  const desktop = await fakeDesktop();
+  desktop.window.minimize();
+  desktop.trays[0].events.get('click')();
+  desktop.flushTimers();
+  assert.equal(desktop.window.visible, true);
+  assert.equal(desktop.window.minimized, false);
+  assert.equal(desktop.backendCalls.length, 0);
+});
+
+test('tray menu opens/hides/quits the UI without any relay mutation', async () => {
+  const desktop = await fakeDesktop();
+  const menu = desktop.trays[0].menu;
+  menu.find(item => item.label === 'Hide to tray').click();
+  assert.equal(desktop.window.visible, false);
+  menu.find(item => item.label === 'Open RouteFlip').click();
+  assert.equal(desktop.window.visible, true);
+  menu.find(item => item.label?.startsWith('Quit RouteFlip')).click();
+  assert.equal(desktop.quitCalls(), 1);
+  desktop.appEvents.get('before-quit')({ preventDefault() { assert.fail('Quit should proceed'); } });
+  desktop.windowEvents.get('close')({ preventDefault() { assert.fail('Quit must not hide to tray'); } });
+  desktop.appEvents.get('will-quit')();
+  assert.equal(desktop.trays[0].destroyed, true);
+  assert.equal(desktop.backendCalls.length, 0);
+});
+
+test('quit and close remain blocked while a confirmed operation is pending', async () => {
+  const desktop = await fakeDesktop({ confirmation: 0 });
+  const operation = desktop.handlers.get('routeflip:install')(desktop.event);
+  let prevented = 0;
+  desktop.appEvents.get('before-quit')({ preventDefault() { prevented++; } });
+  desktop.windowEvents.get('close')({ preventDefault() { prevented++; } });
+  assert.equal(prevented, 2);
+  assert.equal(desktop.window.visible, true);
+  await operation;
+  assert.deepEqual(desktop.backendCalls.map(value => value.command), ['status']);
+});
+
+test('demo creates no tray; a failed tray leaves normal window-close behavior available', async () => {
+  for (const options of [{ demo: true }, { trayFailure: true }]) {
+    const desktop = await fakeDesktop(options);
+    assert.equal(desktop.trays.length, 0);
+    assert.equal(desktop.handlers.get('routeflip:info')(desktop.event).tray, false);
+    desktop.windowEvents.get('close')({ preventDefault() { assert.fail('No tray means close exits normally'); } });
+    assert.equal(desktop.backendCalls.length, 0);
+  }
 });
